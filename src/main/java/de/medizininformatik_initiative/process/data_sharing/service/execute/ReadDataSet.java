@@ -28,6 +28,8 @@ import de.medizininformatik_initiative.processes.common.fhir.client.logging.Data
 import de.medizininformatik_initiative.processes.common.util.ConstantsBase;
 import dev.dsf.bpe.v1.ProcessPluginApi;
 import dev.dsf.bpe.v1.activity.AbstractServiceDelegate;
+import dev.dsf.bpe.v1.constants.NamingSystems;
+import dev.dsf.bpe.v1.service.OrganizationProvider;
 import dev.dsf.bpe.v1.variables.Variables;
 
 public class ReadDataSet extends AbstractServiceDelegate implements InitializingBean
@@ -60,6 +62,7 @@ public class ReadDataSet extends AbstractServiceDelegate implements Initializing
 	protected void doExecute(DelegateExecution execution, Variables variables)
 	{
 		Task task = variables.getStartTask();
+		String dicIdentifier = getDicIdentifier(api.getOrganizationProvider());
 		String dmsIdentifier = getDmsIdentifier(task);
 		String projectIdentifier = getProjectIdentifier(task, dmsIdentifier);
 
@@ -69,7 +72,8 @@ public class ReadDataSet extends AbstractServiceDelegate implements Initializing
 
 		try
 		{
-			DocumentReference documentReference = readDocumentReference(dmsIdentifier, projectIdentifier, task.getId());
+			DocumentReference documentReference = readDocumentReference(dicIdentifier, dmsIdentifier, projectIdentifier,
+					task.getId());
 			Stream<DataResource> attachments = readAttachments(documentReference, projectIdentifier);
 			List<Resource> resources = getResources(attachments, dmsIdentifier, projectIdentifier, task.getId());
 
@@ -90,6 +94,12 @@ public class ReadDataSet extends AbstractServiceDelegate implements Initializing
 			throw new BpmnError(ConstantsDataSharing.BPMN_EXECUTION_VARIABLE_DATA_SHARING_EXECUTE_ERROR, error,
 					exception);
 		}
+	}
+
+	private String getDicIdentifier(OrganizationProvider organizationProvider)
+	{
+		return organizationProvider.getLocalOrganizationIdentifierValue()
+				.orElseThrow(() -> new IllegalArgumentException("Local organization identifier missing"));
 	}
 
 	private String getProjectIdentifier(Task task, String dmsIdentifier)
@@ -122,26 +132,35 @@ public class ReadDataSet extends AbstractServiceDelegate implements Initializing
 				.getIdentifier().getValue();
 	}
 
-	private DocumentReference readDocumentReference(String dmsIdentifier, String projectIdentifier, String taskId)
+	private DocumentReference readDocumentReference(String dicIdentifier, String dmsIdentifier,
+			String projectIdentifier, String taskId)
 	{
 		List<DocumentReference> documentReferences = fhirClientFactory.getStandardFhirClient()
 				.searchDocumentReferences(ConstantsBase.NAMINGSYSTEM_MII_PROJECT_IDENTIFIER, projectIdentifier)
 				.getEntry().stream().map(Bundle.BundleEntryComponent::getResource)
-				.filter(r -> r instanceof DocumentReference).map(r -> (DocumentReference) r).toList();
+				.filter(r -> r instanceof DocumentReference).map(r -> (DocumentReference) r)
+				.filter(d -> d.getAuthor().stream()
+						.anyMatch(a -> a.hasIdentifier()
+								&& NamingSystems.OrganizationIdentifier.SID.equals(a.getIdentifier().getSystem())
+								&& dicIdentifier != null && dicIdentifier.equals(a.getIdentifier().getValue())))
+				.toList();
 
 		if (documentReferences.isEmpty())
-			throw new IllegalArgumentException("Could not find any DocumentReference with matching project-identifier");
+			throw new IllegalArgumentException("Could not find any DocumentReference with project-identifier '"
+					+ projectIdentifier + "' of DIC '" + dicIdentifier + "' for DMS '" + dmsIdentifier + "'");
 
 		if (documentReferences.size() > 1)
 			logger.warn(
-					"Found {} DocumentReferences for DMS '{}' and project-identifier '{}' on FHIR store with baseURL '{}' referenced in Task with id '{}', using the first ('{}')",
-					documentReferences.size(), dmsIdentifier, projectIdentifier, fhirClientFactory.getFhirBaseUrl(),
-					taskId, documentReferences.get(0).getIdElement().getValue());
+					"Found {} DocumentReferences of DIC '{}' for DMS '{}' and project-identifier '{}' on FHIR store with baseURL '{}' referenced in Task with id '{}', using the first ('{}')",
+					documentReferences.size(), dicIdentifier, dmsIdentifier, projectIdentifier,
+					fhirClientFactory.getFhirBaseUrl(), taskId, documentReferences.get(0).getIdElement().getValue());
 
 		DocumentReference documentReference = documentReferences.get(0);
-		dataLogger.logResource("DocumentReference for DMS '" + dmsIdentifier + "' and project-identifier '"
-				+ projectIdentifier + "' on FHIR store with baseURL '" + fhirClientFactory.getFhirBaseUrl()
-				+ "' referenced in Task with id '" + taskId + "'", documentReference);
+		dataLogger.logResource(
+				"DocumentReference of DIC '" + dicIdentifier + "' for DMS '" + dmsIdentifier
+						+ "' and project-identifier '" + projectIdentifier + "' on FHIR store with baseURL '"
+						+ fhirClientFactory.getFhirBaseUrl() + "' referenced in Task with id '" + taskId + "'",
+				documentReference);
 
 		return documentReference;
 	}
