@@ -284,7 +284,7 @@ public class DataSharingConfig
 	@Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
 	public HandleErrorExecute handleErrorExecute()
 	{
-		return new HandleErrorExecute(dataSetStatusGenerator(), dicEmailEnabled);
+		return new HandleErrorExecute(dicEmailEnabled);
 	}
 
 	@Bean

@@ -1,35 +1,23 @@
 package de.medizininformatik_initiative.process.data_sharing.service.execute;
 
-import java.util.Objects;
-
 import org.hl7.fhir.r4.model.Task;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.InitializingBean;
 
 import de.medizininformatik_initiative.process.data_sharing.ConstantsDataSharing;
-import de.medizininformatik_initiative.processes.common.util.DataSetStatusGenerator;
 import dev.dsf.bpe.v2.ProcessPluginApi;
 import dev.dsf.bpe.v2.activity.ServiceTask;
 import dev.dsf.bpe.v2.variables.Variables;
 
-public class HandleErrorExecute implements ServiceTask, InitializingBean
+public class HandleErrorExecute implements ServiceTask
 {
 	private static final Logger logger = LoggerFactory.getLogger(HandleErrorExecute.class);
 
-	private final DataSetStatusGenerator statusGenerator;
 	private final boolean dicEmailEnabled;
 
-	public HandleErrorExecute(DataSetStatusGenerator statusGenerator, boolean dicEmailEnabled)
+	public HandleErrorExecute(boolean dicEmailEnabled)
 	{
-		this.statusGenerator = statusGenerator;
 		this.dicEmailEnabled = dicEmailEnabled;
-	}
-
-	@Override
-	public void afterPropertiesSet()
-	{
-		Objects.requireNonNull(statusGenerator, "statusGenerator");
 	}
 
 	@Override
