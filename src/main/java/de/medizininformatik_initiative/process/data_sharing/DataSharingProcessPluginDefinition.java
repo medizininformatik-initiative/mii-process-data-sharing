@@ -10,7 +10,7 @@ import dev.dsf.bpe.v2.ProcessPluginDefinition;
 public class DataSharingProcessPluginDefinition implements ProcessPluginDefinition
 {
 	public static final String VERSION = "2.0.0.0";
-	public static final LocalDate RELEASE_DATE = LocalDate.of(2025, 10, 10);
+	public static final LocalDate RELEASE_DATE = LocalDate.of(2026, 12, 30);
 
 	@Override
 	public String getName()
